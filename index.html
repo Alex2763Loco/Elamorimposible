@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>el ovalo solitario</title>
+    <title>El Amor Imposible De Un Óvalo</title>
     <style>
-        body { 
-            margin: 0; 
-            overflow: hidden; 
-            font-family: 'Arial Black', Gadget, sans-serif; 
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Arial Black', Gadget, sans-serif;
             background-color: #000;
         }
         canvas { display: block; }
-        
+
         /* Interfaz de usuario estilo Ventana de Minijuego */
         #ui-container {
             position: absolute;
@@ -27,14 +27,15 @@
             border: 4px solid #ffffff;
             box-shadow: 0px 0px 15px #00ffff, inset 0px 0px 10px #000;
             border-radius: 15px;
-            display: none; 
+            display: none;
             text-align: center;
+            z-index: 20;
         }
-        
-        #dialogo { 
-            font-size: 16px; 
-            text-shadow: 2px 2px 0px #000; 
-            margin-bottom: 15px; 
+
+        #dialogo {
+            font-size: 16px;
+            text-shadow: 2px 2px 0px #000;
+            margin-bottom: 15px;
             font-weight: bold;
         }
 
@@ -51,7 +52,7 @@
             border-radius: 8px;
             text-shadow: 1px 1px 0px #000;
         }
-        .btn-opcion:hover { 
+        .btn-opcion:hover {
             background: linear-gradient(180deg, #00ff00 0%, #009900 100%);
             transform: scale(1.05);
         }
@@ -69,6 +70,43 @@
             pointer-events: none;
             font-size: 12px;
             line-height: 1.5;
+            z-index: 10;
+        }
+
+        /* Guía hacia Óvala, para no perderse en el plano cartesiano */
+        #guia-ovala {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            color: #ff00ff;
+            background: rgba(0, 0, 0, 0.75);
+            padding: 10px 15px;
+            border: 2px dashed #ff00ff;
+            border-radius: 4px;
+            pointer-events: none;
+            font-size: 12px;
+            text-align: center;
+            z-index: 10;
+        }
+        #flecha-ovala {
+            display: inline-block;
+            font-size: 22px;
+            line-height: 1;
+        }
+
+        #btn-reset-memoria {
+            position: absolute;
+            top: 95px;
+            right: 15px;
+            background: rgba(0, 0, 0, 0.75);
+            color: #fff;
+            border: 2px solid #fff;
+            border-radius: 4px;
+            padding: 6px 10px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 11px;
+            z-index: 10;
         }
 
         /* Letrero de Carga de Internet Lento */
@@ -84,12 +122,58 @@
             border: 3px solid white;
             display: none;
             animation: parpadeo 0.5s infinite;
+            z-index: 30;
+            text-align: center;
         }
 
         @keyframes parpadeo {
             0% { opacity: 0; }
             50% { opacity: 1; }
             100% { opacity: 0; }
+        }
+
+        /* Controles táctiles: solo aparecen en pantallas táctiles */
+        #controles-touch {
+            display: none;
+            position: absolute;
+            bottom: 15px;
+            left: 0;
+            right: 0;
+            justify-content: space-between;
+            padding: 0 15px;
+            z-index: 15;
+            pointer-events: none;
+        }
+        .cluster-touch {
+            display: grid;
+            grid-template-columns: 52px 52px 52px;
+            grid-template-rows: 52px 52px;
+            gap: 4px;
+            pointer-events: auto;
+        }
+        .btn-touch {
+            background: rgba(0, 85, 255, 0.65);
+            color: #fff;
+            border: 2px solid #fff;
+            border-radius: 12px;
+            font-size: 20px;
+            font-family: inherit;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .btn-touch:active { background: rgba(0, 255, 0, 0.65); }
+        #btn-salto-touch {
+            width: 84px;
+            height: 84px;
+            border-radius: 50%;
+            align-self: end;
+            pointer-events: auto;
+            font-size: 13px;
+        }
+        @media (pointer: coarse) {
+            #controles-touch { display: flex; }
+            #hud-retro { font-size: 10px; padding: 7px 10px; }
         }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -100,8 +184,15 @@
         <span style="color:#ff00ff; font-size:16px;">MISION: CONSEGUIR NOVIA</span><br>
         • CONTROLES: WASD / FLECHITAS<br>
         • SALTO: ESPACIO<br>
-        • CHANCE DE ÉXITO: 45% (¡ES POSIBLE!)
+        • CHANCE DE ÉXITO: 45% (¡ES POSIBLE!)<br>
+        • <span id="stats-ovala">ÓVALA AÚN NO TE CONOCE</span>
     </div>
+
+    <div id="guia-ovala">
+        <span id="flecha-ovala">▲</span><br>
+        ÓVALA A <span id="distancia-ovala">10</span>m
+    </div>
+    <button id="btn-reset-memoria" type="button">🧠 Borrar memoria de Óvala</button>
 
     <div id="loading-tag">¡¡CONECTANDO CON ÓVALA NPC!!</div>
 
@@ -110,10 +201,63 @@
         <div id="opciones-container"></div>
     </div>
 
+    <div id="controles-touch">
+        <div class="cluster-touch">
+            <span></span>
+            <button class="btn-touch" type="button" data-key="w">▲</button>
+            <span></span>
+            <button class="btn-touch" type="button" data-key="a">◀</button>
+            <button class="btn-touch" type="button" data-key="s">▼</button>
+            <button class="btn-touch" type="button" data-key="d">▶</button>
+        </div>
+        <button class="btn-touch" id="btn-salto-touch" type="button" data-key="Space">SALTO</button>
+    </div>
+
     <script>
+        // Si el CDN de Three.js falla, avisar en vez de dejar la pantalla negra
+        if (typeof THREE === "undefined") {
+            const tag = document.getElementById('loading-tag');
+            tag.innerText = "ERROR: NO SE PUDO CARGAR EL MUNDO 3D. REVISA TU CONEXIÓN Y RECARGA.";
+            tag.style.display = 'block';
+            tag.style.animation = 'none';
+            throw new Error("Three.js no cargó");
+        }
+
+        // --- MEMORIA DE ÓVALA (se guarda en este navegador) ---
+        const statsPorDefecto = { intentos: 0, rechazos: 0, victorias: 0, huidas: 0, ultimoResultado: null };
+        let stats = { ...statsPorDefecto };
+        try {
+            const guardado = JSON.parse(localStorage.getItem('elamorimposible-stats'));
+            if (guardado) stats = { ...statsPorDefecto, ...guardado };
+        } catch (e) { /* sin memoria, ni modo */ }
+
+        function guardarStats() {
+            try { localStorage.setItem('elamorimposible-stats', JSON.stringify(stats)); } catch (e) {}
+            actualizarHudStats();
+        }
+        function actualizarHudStats() {
+            const el = document.getElementById('stats-ovala');
+            if (stats.intentos === 0 && stats.huidas === 0) {
+                el.innerText = "ÓVALA AÚN NO TE CONOCE";
+            } else {
+                el.innerText = "INTENTOS: " + stats.intentos +
+                    " • RECHAZOS: " + stats.rechazos +
+                    " • VICTORIAS: " + stats.victorias +
+                    " • HUIDAS: " + stats.huidas;
+            }
+        }
+        actualizarHudStats();
+
+        document.getElementById('btn-reset-memoria').addEventListener('click', () => {
+            if (confirm("¿Borrar la memoria de Óvala? Volverá a no conocerte.")) {
+                stats = { ...statsPorDefecto };
+                guardarStats();
+            }
+        });
+
         // --- CONFIGURACIÓN DE ESCENA ---
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0088cc); 
+        scene.background = new THREE.Color(0x0088cc);
         scene.fog = new THREE.FogExp2(0x0088cc, 0.03);
 
         const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -128,6 +272,7 @@
         scene.add(dirLight);
 
         // El Suelo y Rejilla Retro
+        const LIMITE_MUNDO = 48; // el suelo mide 100x100, nadie se sale del plano
         const floorGeo = new THREE.PlaneGeometry(100, 100);
         const floorMat = new THREE.MeshStandardMaterial({ color: 0x112244, roughness: 0.2, metalness: 0.5 });
         const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -138,122 +283,218 @@
         gridHelper.position.y = 0.01;
         scene.add(gridHelper);
 
+        // Bordes visibles del mundo, para ver dónde termina el plano cartesiano
+        const bordeMat = new THREE.MeshBasicMaterial({ color: 0xff00ff });
+        [[0, -50, 100, 0.4], [0, 50, 100, 0.4], [-50, 0, 0.4, 100], [50, 0, 0.4, 100]].forEach(([x, z, w, d]) => {
+            const borde = new THREE.Mesh(new THREE.BoxGeometry(w, 0.6, d), bordeMat);
+            borde.position.set(x, 0.3, z);
+            scene.add(borde);
+        });
+
         // --- ÓVALOS ---
         const ovalGeo = new THREE.SphereGeometry(1, 32, 32);
-        
+
+        function agregarOjos(ovalo) {
+            const ojoGeo = new THREE.SphereGeometry(0.14, 16, 16);
+            const ojoMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const pupilaGeo = new THREE.SphereGeometry(0.07, 12, 12);
+            const pupilaMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+            [-0.34, 0.34].forEach(x => {
+                const ojo = new THREE.Mesh(ojoGeo, ojoMat);
+                ojo.position.set(x, 0.3, 0.9);
+                ovalo.add(ojo);
+                const pupila = new THREE.Mesh(pupilaGeo, pupilaMat);
+                pupila.position.set(x, 0.3, 1.02);
+                ovalo.add(pupila);
+            });
+        }
+
         const playerMat = new THREE.MeshPhongMaterial({ color: 0x00ffff, shininess: 100 });
         const player = new THREE.Mesh(ovalGeo, playerMat);
         player.scale.set(0.7, 1.4, 0.7);
         player.position.set(0, 1.4, 0);
+        agregarOjos(player);
         scene.add(player);
 
         const npcMat = new THREE.MeshPhongMaterial({ color: 0xff00ff, shininess: 100 });
         const npc = new THREE.Mesh(ovalGeo, npcMat);
         npc.scale.set(0.7, 1.4, 0.7);
         npc.position.set(0, 1.4, -10);
+        agregarOjos(npc);
         scene.add(npc);
 
         // Partículas para la celebración del final bueno
         let fireworks = [];
+        const partGeo = new THREE.SphereGeometry(0.1, 8, 8);
         function crearFuegosArtificiales() {
-            const partGeo = new THREE.SphereGeometry(0.1, 8, 8);
-            for(let i=0; i<50; i++) {
+            for (let i = 0; i < 50; i++) {
                 const partMat = new THREE.MeshBasicMaterial({ color: Math.random() * 0xffffff });
                 const p = new THREE.Mesh(partGeo, partMat);
                 p.position.copy(npc.position);
                 p.position.y += 2;
                 p.userData = {
-                    vx: (Math.random() - 0.5) * 0.3,
-                    vy: (Math.random() - 0.3) * 0.3,
-                    vz: (Math.random() - 0.5) * 0.3
+                    vx: (Math.random() - 0.5) * 18,
+                    vy: (Math.random() - 0.3) * 18,
+                    vz: (Math.random() - 0.5) * 18,
+                    vida: 3
                 };
                 scene.add(p);
                 fireworks.push(p);
             }
         }
+        function limpiarFuegos() {
+            fireworks.forEach(p => { scene.remove(p); p.material.dispose(); });
+            fireworks = [];
+        }
 
-        // --- CONTROLES Y FÍSICAS ---
-        const keys = { w:0, a:0, s:0, d:0, ArrowUp:0, ArrowDown:0, ArrowLeft:0, ArrowRight:0, Space: 0 };
+        // --- CONTROLES Y FÍSICAS (por segundo, no por frame) ---
+        const keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, Space: false };
+        const mapaTeclas = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Space: 'Space' };
         let vy = 0;
         let isJumping = false;
-        const gravity = -0.012; 
-        const speed = 0.16;
+        const GRAVEDAD = -43.2;   // unidades por segundo al cuadrado
+        const FUERZA_SALTO = 13.8;
+        const VELOCIDAD = 9.6;    // unidades por segundo, igual en cualquier monitor
 
         window.addEventListener('keydown', (e) => {
-            if(e.code === 'Space') keys.Space = true;
-            if(e.key in keys) keys[e.key] = true;
+            const tecla = mapaTeclas[e.code]; // e.code no distingue mayúsculas: WASD siempre funciona
+            if (tecla) {
+                keys[tecla] = true;
+                if (tecla === 'Space' || tecla.startsWith('Arrow')) e.preventDefault();
+            }
         });
         window.addEventListener('keyup', (e) => {
-            if(e.code === 'Space') keys.Space = false;
-            if(e.key in keys) keys[e.key] = false;
+            const tecla = mapaTeclas[e.code];
+            if (tecla) keys[tecla] = false;
+        });
+        window.addEventListener('blur', () => {
+            Object.keys(keys).forEach(k => keys[k] = false); // que ninguna tecla se quede pegada
         });
 
-        // --- SISTEMA DE DIÁLOGOS CON AZAR (45% CHANCE) ---
+        // Botones táctiles
+        document.querySelectorAll('.btn-touch').forEach(btn => {
+            const tecla = btn.dataset.key;
+            const prender = (e) => { e.preventDefault(); keys[tecla] = true; };
+            const apagar = (e) => { e.preventDefault(); keys[tecla] = false; };
+            btn.addEventListener('pointerdown', prender);
+            btn.addEventListener('pointerup', apagar);
+            btn.addEventListener('pointerleave', apagar);
+            btn.addEventListener('pointercancel', apagar);
+        });
+
+        // --- SISTEMA DE DIÁLOGOS CON AZAR (45% CHANCE) Y MEMORIA ---
         const ui = document.getElementById('ui-container');
         const loader = document.getElementById('loading-tag');
         const dialogoTxt = document.getElementById('dialogo');
         const opcionesContainer = document.getElementById('opciones-container');
+        const controlesTouch = document.getElementById('controles-touch');
         let hablando = false;
         let juegoGanado = false;
 
-        const historia = {
-            inicio: {
-                texto: "ÓVALA: 'Hola... Te vi saltando por ahí. ¿Qué quieres?'",
-                opciones: [
-                    { texto: "Me pareciste muy linda... ¿Quieres ser mi novia?", siguiente: "calcularAmor" },
-                    { texto: "Ehh... nada, me equivoqué de plano cartesiano.", siguiente: "huida" }
-                ]
-            },
-            huida: {
-                texto: "ÓVALA: 'Ah, bueno. Qué raro eres.'",
-                opciones: [{ texto: "Volver a intentar", siguiente: "reiniciar" }]
-            },
-            rechazo: {
-                texto: "ÓVALA: 'Lo siento, eres un buen óvalo pero mi corazón le pertenece a un cilindro súper guapo. Seamos amigos.' (55% de probabilidad de rechazo)",
-                opciones: [{ texto: "F en el chat (Reintentar)", siguiente: "reiniciar" }]
-            },
-            victoria: {
-                texto: "ÓVALA: '¡SÍ! Me encantan los óvalos atrevidos. ¡Salgamos de este juego flash juntos!' (¡45% DE ÉXITO LOGRADO!)",
-                opciones: [{ texto: "¡VAMOSSS! (Jugar de nuevo)", siguiente: "reiniciar" }]
+        function textoInicio() {
+            if (stats.ultimoResultado === 'victoria') {
+                return "ÓVALA: '¡Mi óvalo favorito! ¿Otra vez a jugar a pedirme que sea tu novia?'";
             }
-        };
+            if (stats.rechazos >= 3) {
+                return "ÓVALA: 'Intento número " + (stats.intentos + 1) + ". Admiro tu persistencia, óvalo. El cilindro está celoso. ¿Qué quieres?'";
+            }
+            if (stats.rechazos >= 1) {
+                return "ÓVALA: '¿Otra vez tú? Te vi saltando por ahí otra vez. ¿Qué quieres?'";
+            }
+            if (stats.huidas >= 1) {
+                return "ÓVALA: 'Ah, el del plano cartesiano equivocado. ¿Ahora sí vienes a algo?'";
+            }
+            return "ÓVALA: 'Hola... Te vi saltando por ahí. ¿Qué quieres?'";
+        }
+        function textoRechazo() {
+            if (stats.rechazos >= 5) {
+                return "ÓVALA: 'Ya van " + stats.rechazos + " veces, óvalo. Ni el cilindro me insistió tanto. Seamos amigos.' (55% de probabilidad de rechazo)";
+            }
+            if (stats.rechazos >= 2) {
+                return "ÓVALA: 'Otra vez no... mi corazón sigue con el cilindro súper guapo. Pero puntos por intentarlo.' (55% de probabilidad de rechazo)";
+            }
+            return "ÓVALA: 'Lo siento, eres un buen óvalo pero mi corazón le pertenece a un cilindro súper guapo. Seamos amigos.' (55% de probabilidad de rechazo)";
+        }
+        function textoVictoria() {
+            if (stats.victorias >= 2) {
+                return "ÓVALA: '¡SÍ, otra vez sí! Ya van " + stats.victorias + " veces. El cilindro quedó en el pasado.' (¡45% DE ÉXITO LOGRADO!)";
+            }
+            return "ÓVALA: '¡SÍ! Me encantan los óvalos atrevidos. ¡Salgamos de este juego flash juntos!' (¡45% DE ÉXITO LOGRADO!)";
+        }
+
+        function obtenerNodo(nodoId) {
+            const nodos = {
+                inicio: {
+                    texto: textoInicio(),
+                    opciones: [
+                        { texto: "Me pareciste muy linda... ¿Quieres ser mi novia?", siguiente: "calcularAmor" },
+                        { texto: "Ehh... nada, me equivoqué de plano cartesiano.", siguiente: "huida" }
+                    ]
+                },
+                huida: {
+                    texto: "ÓVALA: 'Ah, bueno. Qué raro eres.'",
+                    opciones: [{ texto: "Volver a intentar", siguiente: "reiniciar" }]
+                },
+                rechazo: {
+                    texto: textoRechazo(),
+                    opciones: [{ texto: "F en el chat (Reintentar)", siguiente: "reiniciar" }]
+                },
+                victoria: {
+                    texto: textoVictoria(),
+                    opciones: [{ texto: "¡VAMOSSS! (Jugar de nuevo)", siguiente: "reiniciar" }]
+                }
+            };
+            return nodos[nodoId];
+        }
 
         function iniciarConversacion() {
             hablando = true;
-            loader.style.display = 'block'; 
+            controlesTouch.style.visibility = 'hidden';
+            loader.style.display = 'block';
 
             setTimeout(() => {
                 loader.style.display = 'none';
                 ui.style.display = 'block';
                 cargarNodo("inicio");
-            }, 1000); 
+            }, 1000);
         }
 
         function cargarNodo(nodoId) {
+            if (nodoId === "huida") {
+                stats.huidas++;
+                stats.ultimoResultado = 'huida';
+                guardarStats();
+            }
+
             // Lógica de probabilidad del 45%
-            if(nodoId === "calcularAmor") {
+            if (nodoId === "calcularAmor") {
+                stats.intentos++;
                 const suerte = Math.random() * 100; // Saca un número del 0 al 100
-                if(suerte <= 45) {
+                if (suerte <= 45) {
                     nodoId = "victoria";
+                    stats.victorias++;
+                    stats.ultimoResultado = 'victoria';
                     juegoGanado = true;
                     crearFuegosArtificiales();
                 } else {
                     nodoId = "rechazo";
+                    stats.rechazos++;
+                    stats.ultimoResultado = 'rechazo';
                 }
+                guardarStats();
             }
 
-            if(nodoId === "reiniciar") {
+            if (nodoId === "reiniciar") {
                 ui.style.display = 'none';
                 hablando = false;
                 juegoGanado = false;
-                // Limpiar fuegos artificiales viejos
-                fireworks.forEach(p => scene.remove(p));
-                fireworks = [];
+                controlesTouch.style.visibility = 'visible';
+                limpiarFuegos();
                 player.position.set(0, 1.4, 0);
                 return;
             }
 
-            const nodo = historia[nodoId];
+            const nodo = obtenerNodo(nodoId);
             dialogoTxt.innerText = nodo.texto;
             opcionesContainer.innerHTML = "";
 
@@ -266,38 +507,72 @@
             });
         }
 
+        // --- GUÍA HACIA ÓVALA ---
+        const flechaOvala = document.getElementById('flecha-ovala');
+        const distanciaOvala = document.getElementById('distancia-ovala');
+        function actualizarGuia() {
+            const dx = npc.position.x - player.position.x;
+            const dz = npc.position.z - player.position.z;
+            const distancia = Math.hypot(dx, dz);
+            distanciaOvala.innerText = Math.round(distancia);
+            // La cámara mira hacia -z: arriba en pantalla es -z, derecha es +x
+            const angulo = Math.atan2(dx, -dz) * 180 / Math.PI;
+            flechaOvala.style.transform = "rotate(" + angulo + "deg)";
+        }
+
         // --- BUCLE DE ANIMACIÓN ---
         camera.position.set(0, 5, 10);
+        const reloj = new THREE.Clock();
+        let tiempo = 0;
 
         function animate() {
             requestAnimationFrame(animate);
+            const dt = Math.min(reloj.getDelta(), 0.05); // segundos desde el frame anterior
+            tiempo += dt;
 
-            npc.rotation.y += 0.01;
+            npc.rotation.y += 0.6 * dt;
+            npc.position.y = 1.4 + Math.sin(tiempo * 2) * 0.15; // Óvala flota suavecito
 
             // Animación de fuegos artificiales si ganas
-            if (juegoGanado) {
-                fireworks.forEach(p => {
-                    p.position.x += p.userData.vx;
-                    p.position.y += p.userData.vy;
-                    p.position.z += p.userData.vz;
-                    p.userData.vy -= 0.005; // gravedad de la partícula
+            if (fireworks.length) {
+                fireworks = fireworks.filter(p => {
+                    p.position.x += p.userData.vx * dt;
+                    p.position.y += p.userData.vy * dt;
+                    p.position.z += p.userData.vz * dt;
+                    p.userData.vy -= 18 * dt; // gravedad de la partícula
+                    p.userData.vida -= dt;
+                    const viva = p.userData.vida > 0 && p.position.y > 0;
+                    if (!viva) { scene.remove(p); p.material.dispose(); }
+                    return viva;
                 });
             }
 
             if (!hablando) {
-                if (keys.w || keys.ArrowUp) player.position.z -= speed;
-                if (keys.s || keys.ArrowDown) player.position.z += speed;
-                if (keys.a || keys.ArrowLeft) player.position.x -= speed;
-                if (keys.d || keys.ArrowRight) player.position.x += speed;
+                let dirX = 0, dirZ = 0;
+                if (keys.w || keys.ArrowUp) dirZ -= 1;
+                if (keys.s || keys.ArrowDown) dirZ += 1;
+                if (keys.a || keys.ArrowLeft) dirX -= 1;
+                if (keys.d || keys.ArrowRight) dirX += 1;
+
+                if (dirX !== 0 || dirZ !== 0) {
+                    const largo = Math.hypot(dirX, dirZ); // en diagonal ya no corres más rápido
+                    player.position.x += (dirX / largo) * VELOCIDAD * dt;
+                    player.position.z += (dirZ / largo) * VELOCIDAD * dt;
+                    player.rotation.y = Math.atan2(dirX, dirZ); // el óvalo mira hacia donde camina
+                }
+
+                // Nadie se sale del plano cartesiano
+                player.position.x = Math.max(-LIMITE_MUNDO, Math.min(LIMITE_MUNDO, player.position.x));
+                player.position.z = Math.max(-LIMITE_MUNDO, Math.min(LIMITE_MUNDO, player.position.z));
 
                 if (keys.Space && !isJumping) {
-                    vy = 0.23;
+                    vy = FUERZA_SALTO;
                     isJumping = true;
                 }
 
                 if (isJumping) {
-                    player.position.y += vy;
-                    vy += gravity;
+                    player.position.y += vy * dt;
+                    vy += GRAVEDAD * dt;
                     if (player.position.y <= 1.4) {
                         player.position.y = 1.4;
                         isJumping = false;
@@ -305,17 +580,18 @@
                     }
                 }
 
-                camera.position.x = player.position.x;
-                camera.position.z = player.position.z + 7;
-                camera.position.y = player.position.y + 3.5;
-                camera.lookAt(player.position);
-
                 const distancia = player.position.distanceTo(npc.position);
                 if (distancia < 2.0) {
                     iniciarConversacion();
                 }
             }
 
+            camera.position.x = player.position.x;
+            camera.position.z = player.position.z + 7;
+            camera.position.y = player.position.y + 3.5;
+            camera.lookAt(player.position);
+
+            actualizarGuia();
             renderer.render(scene, camera);
         }
 
